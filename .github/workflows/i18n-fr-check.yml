@@ -1,0 +1,35 @@
+name: i18n-fr-check
+on:
+  push:
+    branches: [i18n-fr-check]
+permissions:
+  contents: read
+jobs:
+  missing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: List French keys missing vs English
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const base = 'apps/web/src/i18n';
+          function flat(obj, prefix, out) {
+            for (const [k, v] of Object.entries(obj)) {
+              const key = prefix ? prefix + '.' + k : k;
+              if (v && typeof v === 'object' && !Array.isArray(v)) flat(v, key, out);
+              else out.set(key, v);
+            }
+            return out;
+          }
+          let total = 0;
+          for (const file of fs.readdirSync(base + '/en').filter(f => f.endsWith('.json')).sort()) {
+            const en = flat(JSON.parse(fs.readFileSync(base + '/en/' + file, 'utf8')), '', new Map());
+            let fr = new Map();
+            try { fr = flat(JSON.parse(fs.readFileSync(base + '/fr/' + file, 'utf8')), '', new Map()); } catch {}
+            for (const [key, value] of en) {
+              if (!fr.has(key)) { total++; console.log('MISSING ' + file + ' ' + key + ' = ' + JSON.stringify(value)); }
+            }
+          }
+          console.log('TOTAL_MISSING ' + total);
+          NODE
